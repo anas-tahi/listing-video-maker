@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Listing Video Maker</title>
+<meta name="claude:search" content="Web tool that turns property listing photos into a cinematic video tour. Drop photos, label rooms, pick a format and music, and it renders a video with camera moves and transitions in the browser. Also known as a real estate video maker or slideshow generator.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0a0912;--ink:#f4f1fa;--mute:#a49fb8;--o:#ff6a3d;--m:#e0267a;--i:#5b5bff;--glass:rgba(255,255,255,.06);--gb:rgba(255,255,255,.14)}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font-family:"Space Grotesk",system-ui,sans-serif;line-height:1.55;min-height:100vh;overflow-x:hidden}
+.serif{font-family:"Instrument Serif",Georgia,serif;font-style:italic;font-weight:400;color:#ffb089}
+#grain{position:fixed;inset:0;z-index:50;pointer-events:none;opacity:.18;mix-blend-mode:overlay;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 1.2 0'/></filter><rect width='220' height='220' filter='url(%23n)'/></svg>")}
+.blob{position:fixed;border-radius:50%;filter:blur(80px);z-index:-1;pointer-events:none}
+.b1{width:560px;height:560px;background:radial-gradient(circle,var(--o),var(--m) 55%,transparent 72%);top:-200px;right:-160px;opacity:.7}
+.b2{width:480px;height:480px;background:radial-gradient(circle,var(--i),transparent 70%);bottom:-160px;left:-160px;opacity:.7}
+.wrap{max-width:1040px;margin:0 auto;padding:44px 22px 80px}
+h1{font-size:clamp(36px,6vw,64px);line-height:1;letter-spacing:-2px;font-weight:700}
+.sub{color:var(--mute);margin-top:12px;max-width:560px;font-size:17px}
+.layout{display:grid;grid-template-columns:1.15fr .85fr;gap:24px;margin-top:34px;align-items:start}
+.panel{border:1px solid var(--gb);background:var(--glass);backdrop-filter:blur(12px);border-radius:24px;padding:22px}
+.panel h2{font-size:15px;font-weight:500;color:var(--mute);letter-spacing:.5px;margin-bottom:14px}
+.drop{border:1.5px dashed var(--gb);border-radius:18px;padding:34px 18px;text-align:center;cursor:pointer;transition:.25s}
+.drop:hover,.drop.on{border-color:var(--o);background:rgba(255,106,61,.08)}
+.drop b{display:block;font-size:19px;font-weight:500}
+.drop span{color:var(--mute);font-size:14px}
+.list{display:grid;gap:10px;margin-top:16px}
+.item{display:grid;grid-template-columns:64px 1fr auto;gap:12px;align-items:center;padding:8px;border:1px solid var(--gb);border-radius:14px;background:rgba(255,255,255,.04);cursor:grab}
+.item.drag{opacity:.4}
+.item img{width:64px;height:64px;object-fit:cover;border-radius:10px}
+.item input{width:100%;background:transparent;border:0;border-bottom:1px solid var(--gb);color:var(--ink);font:inherit;padding:6px 2px}
+.item input:focus{outline:0;border-color:var(--o)}
+.ib{display:flex;gap:4px}
+.ib button{width:30px;height:30px;border-radius:8px;border:1px solid var(--gb);background:transparent;color:var(--ink);cursor:pointer;font-size:14px}
+.ib button:hover{background:rgba(255,255,255,.14)}
+.field{margin-bottom:16px}
+.field label{display:block;font-size:13px;color:var(--mute);margin-bottom:6px}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{font:inherit;font-size:14px;color:var(--ink);background:transparent;border:1px solid var(--gb);border-radius:99px;padding:7px 14px;cursor:pointer;transition:.2s}
+.seg button.on{background:#fff;color:#111;border-color:#fff}
+.field input[type=range]{width:100%;accent-color:var(--o)}
+.field input[type=text]{width:100%;background:rgba(255,255,255,.05);border:1px solid var(--gb);border-radius:12px;color:var(--ink);font:inherit;padding:10px 12px}
+.field input[type=text]:focus{outline:0;border-color:var(--o)}
+.val{float:right;color:var(--ink)}
+.go{width:100%;padding:16px;border-radius:99px;border:0;font:inherit;font-size:17px;font-weight:500;cursor:pointer;color:#fff;background:linear-gradient(100deg,var(--o),var(--m));transition:.25s}
+.go:hover{transform:translateY(-2px);box-shadow:0 14px 40px -12px var(--m)}
+.go:disabled{opacity:.4;cursor:not-allowed;transform:none;box-shadow:none}
+.stage{display:none;margin-top:24px}
+.stage.show{display:block}
+.pv{display:grid;grid-template-columns:auto 1fr;gap:24px;align-items:start}
+.cv{background:#000;border-radius:18px;overflow:hidden;border:1px solid var(--gb);max-height:70vh}
+.cv canvas,.cv video{display:block;max-height:70vh;max-width:100%;width:auto;height:auto}
+.prog{height:8px;border-radius:99px;background:rgba(255,255,255,.1);overflow:hidden;margin:10px 0}
+.prog i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--o),var(--m),var(--i));transition:width .2s}
+.note{color:var(--mute);font-size:14px}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.btn{padding:12px 22px;border-radius:99px;border:1px solid var(--gb);background:var(--glass);color:var(--ink);font:inherit;cursor:pointer;text-decoration:none;display:inline-block;transition:.2s}
+.btn:hover{background:rgba(255,255,255,.14)}
+.btn.f{background:#fff;color:#111;border-color:#fff}
+@media(max-width:860px){.layout,.pv{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div id="grain"></div><div class="blob b1"></div><div class="blob b2"></div>
+<div class="wrap">
+<h1>Listing <span class="serif">video</span> maker</h1>
+<p class="sub">Drop your property photos. Get a cinematic tour video in a minute, with camera moves, room labels and music. Everything runs in your browser, so your photos stay private.</p>
+
+<div class="layout">
+<div class="panel">
+<h2>1. Photos, in tour order</h2>
+<div class="drop" id="drop"><b>Drop photos here or click to choose</b><span>JPG, PNG or WebP. 3 to 12 photos work best.</span></div>
+<input type="file" id="file" accept="image/*" multiple hidden>
+<div class="list" id="list"></div>
+</div>
+
+<div class="panel">
+<h2>2. Settings</h2>
+<div class="field"><label>Format</label><div class="seg" id="fmt"><button data-v="9:16" class="on">Vertical 9:16</button><button data-v="1:1">Square 1:1</button><button data-v="16:9">Wide 16:9</button></div></div>
+<div class="field"><label>Time per photo <span class="val" id="dv">3.4 s</span></label><input type="range" id="dur" min="2" max="6" step="0.2" value="3.4"></div>
+<div class="field"><label>Opening title (optional)</label><input type="text" id="title" placeholder="Bright 2 bed flat, Valencia"></div>
+<div class="field"><label>Music</label><div class="seg" id="mus"><button data-v="ambient" class="on">Soft ambient</button><button data-v="none">No music</button><button data-v="file">My own file</button></div><input type="file" id="mfile" accept="audio/*" hidden></div>
+<button class="go" id="go" disabled>Make my video</button>
+<p class="note" style="margin-top:10px" id="hint">Add at least 2 photos to start.</p>
+</div>
+</div>
+
+<div class="panel stage" id="stage">
+<h2 id="st">Rendering</h2>
+<div class="pv">
+<div class="cv" id="cv"></div>
+<div>
+<div class="prog"><i id="bar"></i></div>
+<p class="note" id="msg">Keep this tab open and visible until it finishes.</p>
+<div class="row" id="actions"></div>
+</div>
+</div>
+</div>
+</div>
+
+<script>
+(function(){
+var photos=[],fmt='9:16',music='ambient',musicFile=null,busy=false;
+var $=function(i){return document.getElementById(i)};
+var dims={'9:16':[1080,1920],'1:1':[1080,1080],'16:9':[1920,1080]};
+var FADE=0.5,FPS=30;
+var drop=$('drop'),file=$('file'),list=$('list'),go=$('go');
+
+function refresh(){
+ list.innerHTML='';
+ photos.forEach(function(p,i){
+  var d=document.createElement('div');d.className='item';d.draggable=true;d.dataset.i=i;
+  var im=document.createElement('img');im.src=p.url;im.alt='';
+  var inp=document.createElement('input');inp.value=p.label;inp.placeholder='Label';inp.addEventListener('input',function(){p.label=inp.value});
+  var ib=document.createElement('div');ib.className='ib';
+  [['↑',-1],['↓',1],['✕',0]].forEach(function(b){var x=document.createElement('button');x.textContent=b[0];x.type='button';x.addEventListener('click',function(){
+   if(b[1]===0){URL.revokeObjectURL(p.url);photos.splice(i,1)}else{var j=i+b[1];if(j<0||j>=photos.length)return;var t=photos[i];photos[i]=photos[j];photos[j]=t}
+   refresh()});ib.appendChild(x)});
+  d.appendChild(im);d.appendChild(inp);d.appendChild(ib);
+  d.addEventListener('dragstart',function(e){d.classList.add('drag');e.dataTransfer.setData('text/plain',String(i))});
+  d.addEventListener('dragend',function(){d.classList.remove('drag')});
+  d.addEventListener('dragover',function(e){e.preventDefault()});
+  d.addEventListener('drop',function(e){e.preventDefault();var from=+e.dataTransfer.getData('text/plain');if(isNaN(from)||from===i)return;var m=photos.splice(from,1)[0];photos.splice(i,0,m);refresh()});
+  list.appendChild(d)});
+ var ok=photos.length>=2&&!busy;go.disabled=!ok;
+ $('hint').textContent=photos.length<2?'Add at least 2 photos to start.':'Video length about '+total().toFixed(0)+' seconds.';
+}
+function total(){var d=parseFloat($('dur').value);return photos.length*d-(photos.length-1)*FADE}
+function addFiles(fs){
+ Array.prototype.slice.call(fs).filter(function(f){return /^image\//.test(f.type)}).sort(function(a,b){return a.name.localeCompare(b.name,undefined,{numeric:true})}).forEach(function(f){
+  var base=f.name.replace(/\.[^.]+$/,'').replace(/[_-]+/g,' ').trim();
+  photos.push({file:f,url:URL.createObjectURL(f),label:base.length<=24?base:''})});
+ refresh()}
+drop.addEventListener('click',function(){file.click()});
+file.addEventListener('change',function(){addFiles(file.files);file.value=''});
+['dragenter','dragover'].forEach(function(n){drop.addEventListener(n,function(e){e.preventDefault();drop.classList.add('on')})});
+['dragleave','drop'].forEach(function(n){drop.addEventListener(n,function(e){e.preventDefault();drop.classList.remove('on')})});
+drop.addEventListener('drop',function(e){if(e.dataTransfer&&e.dataTransfer.files)addFiles(e.dataTransfer.files)});
+function seg(id,cb){$(id).addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;$(id).querySelectorAll('button').forEach(function(x){x.classList.remove('on')});b.classList.add('on');cb(b.dataset.v)})}
+seg('fmt',function(v){fmt=v});
+seg('mus',function(v){music=v;if(v==='file')$('mfile').click()});
+$('mfile').addEventListener('change',function(){musicFile=$('mfile').files[0]||null;if(!musicFile){music='ambient';$('mus').querySelectorAll('button').forEach(function(x){x.classList.toggle('on',x.dataset.v==='ambient')})}});
+$('dur').addEventListener('input',function(){$('dv').textContent=parseFloat($('dur').value).toFixed(1)+' s';refresh()});
+
+function loadBitmap(f){
+ return createImageBitmap(f).then(function(b){
+  var m=Math.max(b.width,b.height);if(m<=2600)return b;
+  var s=2600/m,c=document.createElement('canvas');c.width=Math.round(b.width*s);c.height=Math.round(b.height*s);
+  c.getContext('2d').drawImage(b,0,0,c.width,c.height);b.close();return createImageBitmap(c)})
+}
+var moves=[
+ function(p){return {z:1.02+0.2*p,x:.5,y:.5}},
+ function(p){return {z:1.18,x:.3+.4*p,y:.5}},
+ function(p){return {z:1.22-0.2*p,x:.5,y:.5}},
+ function(p){return {z:1.18,x:.5,y:.7-.4*p}},
+ function(p){return {z:1.02+0.2*p,x:.45+.1*p,y:.5}},
+ function(p){return {z:1.18,x:.7-.4*p,y:.5}}
+];
+function ease(t){return t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2}
+function drawPhoto(ctx,bmp,W,H,mv,p,alpha){
+ var s=moves[mv%moves.length](ease(Math.min(1,Math.max(0,p))));
+ var base=Math.max(W/bmp.width,H/bmp.height),sc=base*s.z,w=bmp.width*sc,h=bmp.height*sc;
+ var maxX=w-W,maxY=h-H,ox=-maxX*s.x,oy=-maxY*s.y;
+ ctx.globalAlpha=alpha;ctx.drawImage(bmp,ox,oy,w,h);ctx.globalAlpha=1}
+function drawLabel(ctx,text,W,H,a,size,yFrac){
+ if(!text||a<=0)return;
+ ctx.save();ctx.globalAlpha=a;ctx.font='700 '+size+'px "Space Grotesk",system-ui,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+ ctx.shadowColor='rgba(0,0,0,.6)';ctx.shadowBlur=size*.35;ctx.shadowOffsetY=size*.08;ctx.fillStyle='#fff';
+ ctx.fillText(text,W/2,H*yFrac);ctx.restore()}
+function vignette(ctx,W,H){
+ var g=ctx.createRadialGradient(W/2,H/2,Math.min(W,H)*.45,W/2,H/2,Math.max(W,H)*.75);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,'rgba(0,0,0,.35)');ctx.fillStyle=g;ctx.fillRect(0,0,W,H)}
+function bottomShade(ctx,W,H){
+ var g=ctx.createLinearGradient(0,H*.7,0,H);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,'rgba(0,0,0,.45)');ctx.fillStyle=g;ctx.fillRect(0,H*.7,W,H*.3)}
+
+function ambient(actx,dest,len){
+ var master=actx.createGain();master.gain.value=0;master.connect(dest);
+ var t0=actx.currentTime;master.gain.linearRampToValueAtTime(.16,t0+2);master.gain.setValueAtTime(.16,t0+len-2.5);master.gain.linearRampToValueAtTime(0,t0+len);
+ var chords=[[220,277.18,329.63,415.3],[196,246.94,293.66,369.99],[174.61,220,261.63,329.63],[196,246.94,293.66,392]],per=len/chords.length;
+ var lp=actx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=1400;lp.connect(master);
+ chords.forEach(function(ch,ci){ch.forEach(function(f,k){
+  var o=actx.createOscillator(),g=actx.createGain();o.type=k%2?'triangle':'sine';o.frequency.value=f;o.detune.value=(k-1.5)*4;
+  var s=t0+ci*per;g.gain.setValueAtTime(0,s);g.gain.linearRampToValueAtTime(.5,s+1.2);g.gain.setValueAtTime(.5,s+per-1.2);g.gain.linearRampToValueAtTime(0,s+per+.8);
+  o.connect(g);g.connect(lp);o.start(s);o.stop(s+per+1)})});
+ return master}
+
+function pickMime(){
+ var c=['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'];
+ for(var i=0;i<c.length;i++){if(window.MediaRecorder&&MediaRecorder.isTypeSupported(c[i]))return c[i]}return ''}
+
+function setMsg(t){$('msg').textContent=t}
+function setBar(p){$('bar').style.width=(Math.min(1,p)*100)+'%'}
+
+function render(){
+ busy=true;go.disabled=true;
+ var st=$('stage');st.classList.add('show');$('st').textContent='Rendering your video';$('actions').innerHTML='';setBar(0);setMsg('Loading photos...');
+ st.scrollIntoView({behavior:'smooth',block:'start'});
+ var D=dims[fmt],W=D[0],H=D[1];
+ var dur=parseFloat($('dur').value),title=$('title').value.trim();
+ Promise.all(photos.map(function(p){return loadBitmap(p.file)})).then(function(bmps){
+  var cv=document.createElement('canvas');cv.width=W;cv.height=H;var ctx=cv.getContext('2d');
+  var holder=$('cv');holder.innerHTML='';holder.appendChild(cv);
+  cv.style.width=Math.min(W,fmt==='16:9'?560:320)+'px';cv.style.height='auto';
+  var n=bmps.length,step=dur-FADE,T=n*dur-(n-1)*FADE;
+  var stream=cv.captureStream(FPS),actx=null,dest=null,audioEl=null;
+  var useMusic=music==='ambient'||(music==='file'&&musicFile);
+  var chain=Promise.resolve();
+  if(useMusic){
+   actx=new (window.AudioContext||window.webkitAudioContext)();dest=actx.createMediaStreamDestination();
+   if(music==='ambient'){ambient(actx,dest,T);}
+   else{chain=musicFile.arrayBuffer().then(function(ab){return actx.decodeAudioData(ab)}).then(function(buf){
+    var src=actx.createBufferSource();src.buffer=buf;src.loop=buf.duration<T;var g=actx.createGain();var t0=actx.currentTime;
+    g.gain.setValueAtTime(.9,t0);g.gain.setValueAtTime(.9,t0+T-1.5);g.gain.linearRampToValueAtTime(0,t0+T);
+    src.connect(g);g.connect(dest);src.start(t0);src.stop(t0+T)}).catch(function(){})}
+   dest.stream.getAudioTracks().forEach(function(t){stream.addTrack(t)});
+  }
+  return chain.then(function(){
+   var mime=pickMime(),opts={videoBitsPerSecond:8000000};if(mime)opts.mimeType=mime;
+   var rec=new MediaRecorder(stream,opts),chunks=[];
+   rec.ondataavailable=function(e){if(e.data&&e.data.size)chunks.push(e.data)};
+   rec.onstop=function(){
+    if(actx)actx.close();
+    var type=(rec.mimeType||mime||'video/webm').split(';')[0],ext=/mp4/.test(type)?'mp4':'webm';
+    var blob=new Blob(chunks,{type:type});finish(blob,ext,W,H,bmps)};
+   var start=performance.now();
+   rec.start(500);
+   setMsg('Rendering in real time. Keep this tab open and visible.');
+   function frame(){
+    var t=(performance.now()-start)/1000;
+    if(t>=T){draw(T-0.001);setBar(1);rec.stop();return}
+    draw(t);setBar(t/T);requestAnimationFrame(frame)}
+   requestAnimationFrame(frame);
+   function draw(t){
+    ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);
+    var idx=Math.min(n-1,Math.floor(t/step)),local=t-idx*step;
+    drawPhoto(ctx,bmps[idx],W,H,idx,local/dur,1);
+    if(idx>0&&local<FADE){var prevLocal=local+step;
+     ctx.save();drawPhoto(ctx,bmps[idx-1],W,H,idx-1,prevLocal/dur,1-local/FADE);ctx.restore()}
+    var lt=local;var fadeIn=Math.min(1,lt/.5),fadeOut=Math.min(1,Math.max(0,(dur-FADE-lt)/.5));
+    var la=Math.min(fadeIn,fadeOut);
+    bottomShade(ctx,W,H);vignette(ctx,W,H);
+    var size=Math.round(Math.min(W,H)*.06);
+    if(idx===0&&title){drawLabel(ctx,title,W,H,Math.min(fadeIn,fadeOut),Math.round(size*.85),.2)}
+    drawLabel(ctx,photos[idx].label,W,H,la,size,H>W?.86:.88)}
+  })
+ }).catch(function(err){busy=false;refresh();setMsg('Something went wrong: '+(err&&err.message?err.message:err));$('st').textContent='Error'});
+}
+
+var dlCap=null;
+if(window.claude&&window.claude.use){window.claude.use('downloads').then(function(d){dlCap=d}).catch(function(){})}
+function anchorSave(blob,name){var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove()}
+function saveFile(blob,name){
+ if(dlCap&&dlCap.save){return dlCap.save({filename:name,data:blob}).catch(function(e){if(!e||e.code!=='declined')anchorSave(blob,name)})}
+ anchorSave(blob,name)
+}
+function finish(blob,ext,W,H,bmps){
+ bmps.forEach(function(b){if(b.close)b.close()});
+ busy=false;refresh();
+ var url=URL.createObjectURL(blob),holder=$('cv');holder.innerHTML='';
+ var v=document.createElement('video');v.src=url;v.controls=true;v.loop=true;v.playsInline=true;v.style.width=Math.min(W,H>W?320:560)+'px';holder.appendChild(v);v.play().catch(function(){});
+ $('st').textContent='Your video is ready';setBar(1);
+ setMsg(Math.round(blob.size/1024/1024*10)/10+' MB, '+W+' x '+H+', '+ext.toUpperCase()+'. Play it below, then download.');
+ var act=$('actions');act.innerHTML='';
+ var dl=document.createElement('button');dl.className='btn f';dl.textContent='Download video';dl.addEventListener('click',function(){saveFile(blob,'listing-tour.'+ext)});
+ var again=document.createElement('button');again.className='btn';again.textContent='Change settings and remake';again.addEventListener('click',function(){window.scrollTo({top:0,behavior:'smooth'})});
+ act.appendChild(dl);act.appendChild(again);
+}
+go.addEventListener('click',function(){if(!busy&&photos.length>=2)render()});
+refresh();
+})();
+</script>
+</body>
+</html>
